@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- OpenAI Agents SDK adapter (#32): `regulog_integrations.openai_agents` exposes the verifier and regulation retriever as `FunctionTool`s, adds `RegulogOutputGuard` as an output guardrail that fails closed when the agent's final output is not released, and works with `ComplianceGate`-guarded action tools. New `openai-agents` extra, offline finance example (`examples/finance/openai_agents_adviser.py`) and integrations docs page.
 - **verify-record --chain**: checks that a folder of proof records links by prev_record_sha256, so a deleted or reordered record is caught (first producer: voicegate) (esploro-group/voicegate#27)
 
 ### Fixed

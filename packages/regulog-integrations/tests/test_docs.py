@@ -37,6 +37,7 @@ DOCS = {
     "documentation/docs/integrations/autogen.md": ["autogen_agentchat", "autogen_ext"],
     "documentation/docs/integrations/claude-sdk.md": ["claude_agent_sdk"],
     "documentation/docs/integrations/pydantic-ai.md": ["pydantic_ai"],
+    "documentation/docs/integrations/openai-agents.md": ["agents"],
     "documentation/docs/integrations/agent-harnesses.md": [],
     "documentation/docs/reference/agent-sdk.md": ["claude_agent_sdk"],
 }
