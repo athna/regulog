@@ -1,6 +1,6 @@
 # regulog-integrations
 
-> Framework adapters for [regulog](https://github.com/esploro-group/regulog). Drop the verification kernel into LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, PydanticAI, Google ADK, and Claude Agent SDK pipelines without rewriting your agent code.
+> Framework adapters for [regulog](https://github.com/esploro-group/regulog). Drop the verification kernel into LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, PydanticAI, Google ADK, OpenAI Agents SDK, Claude Agent SDK, and DSPy pipelines without rewriting your agent code.
 
 `regulog-integrations` is the bridge layer of the regulog toolkit. It does not invent a new agent framework. It surfaces the regulog compliance verifier and regulation retriever as native primitives in whichever framework you already use.
 
@@ -22,6 +22,7 @@ uv sync --frozen --package regulog-integrations --extra claude
 uv sync --frozen --package regulog-integrations --extra pydantic-ai
 uv sync --frozen --package regulog-integrations --extra agent-framework
 uv sync --frozen --package regulog-integrations --extra adk
+uv sync --frozen --package regulog-integrations --extra openai-agents
 uv sync --frozen --package regulog-integrations --extra all
 ```
 
@@ -71,6 +72,8 @@ product or a verifier error **fails closed**.
 | Claude Agent SDK | `claude-agent-sdk` 0.1.71 (locked); 0.2.195 (newest) | `PreToolUse` hook (`RegulogToolGuard`); in-process MCP server (`RegulogMcpServer`) | Partly: a real `ClaudeSDKClient` runs the hook and MCP server through the SDK's control protocol; a scripted transport plays the Claude Code CLI | No; the CLI applying the `deny` decision is not exercised either | Verified at the SDK boundary |
 | PydanticAI | `pydantic-ai-slim` 2.83.0 (locked and newest) | Typed `Tool`s (`RegulogComplianceTool`, `RegulogRegulationRetriever`); action guard (`ComplianceGate` + agent tool); output validator (`RegulogOutputGuard`) | Yes: `Agent.run()` driven by `FunctionModel` | No: scripted tool calls and outputs | Verified |
 | Google ADK | `google-adk` 2.17.1 (locked and newest) | Plugin `before_tool_callback` (`RegulogAdkPlugin`) | Yes: an `App` run by `InMemoryRunner` with a scripted `BaseLlm` | No: scripted tool calls | Verified |
+| DSPy | `dspy` 3.5.1 (locked and newest) | Callback (`RegulogDSPyCallback`, records tool and LM calls as proof records); action guard (`guard_tool` + `ComplianceGate`) | Yes: `dspy.Tool` calls and a `dspy.Predict` run driven by `DummyLM` | No: scripted LM answers; LM text recorded only behind an opt-in flag | Verified (records only; DSPy swallows callback errors, so blocking lives in `guard_tool`) |
+| OpenAI Agents SDK | `openai-agents` 0.30.0 (locked and newest tested) | `FunctionTool`s (`RegulogComplianceTool`, `RegulogRegulationRetriever`); action guard (`ComplianceGate` + `function_tool`); output guardrail (`RegulogOutputGuard`) | Partly: tool schema, argument validation and guardrail invoked directly, model stubbed out | No: scripted tool calls | Added in #32 |
 
 "Locked" is the version in `uv.lock`, tested on Python 3.13. "Newest" is the newest release on
 2026-12-16, installed fresh with only that extra and tested on Python 3.12. The
@@ -186,6 +189,13 @@ print(crew.kickoff(inputs={"scenario": "Buy £50,000 of Bitcoin",
 Pass `regulog_middleware(gate, describe)` to `Agent` to check tool calls and
 record both approvals and rejections. See the [offline example](../../documentation/docs/integrations/agent-framework.md).
 
+### DSPy
+
+`RegulogDSPyCallback` records every tool call and LM call as a regulog proof record
+(set it with `dspy.configure(callbacks=[...])`). Callbacks cannot block in DSPy, so
+pass a tool to `guard_tool(gate, tool)` to keep refused calls from running.
+See the [offline example](../../documentation/docs/integrations/dspy.md).
+
 ### AutoGen
 
 ```python
@@ -248,6 +258,14 @@ print(pydantic_check.as_tool().name)
 Pass `RegulogAdkPlugin(gate, describe)` first in `App(plugins=[...])` to check each tool call
 before it runs. See the [offline example](../../documentation/docs/integrations/adk.md).
 
+### OpenAI Agents SDK
+
+`RegulogComplianceTool(...).as_tool()` and `RegulogRegulationRetriever(...).as_tool()` are
+`FunctionTool`s for `Agent(tools=[...])`; `RegulogOutputGuard(gate).as_guardrail()` goes in
+`Agent(output_guardrails=[...])` and triggers the tripwire when the final output is not
+released. Guard the action itself with `ComplianceGate` plus `function_tool`. See the
+[OpenAI Agents SDK docs](../../documentation/docs/integrations/openai-agents.md).
+
 ## What's in scope vs out of scope
 
 **In scope (`regulog-integrations`):**
@@ -258,6 +276,7 @@ before it runs. See the [offline example](../../documentation/docs/integrations/
 - `regulog_integrations.autogen`: `compliance_tools`, `RegulogComplianceAssistant`.
 - `regulog_integrations.pydantic_ai`: `RegulogComplianceTool`, `RegulogRegulationRetriever`, `RegulogOutputGuard`, `compliance_tools`.
 - `regulog_integrations.adk`: `RegulogAdkPlugin`.
+- `regulog_integrations.openai_agents`: `RegulogComplianceTool`, `RegulogRegulationRetriever`, `RegulogOutputGuard`, `compliance_tools`.
 - `regulog_integrations.claude_sdk`: `RegulogMcpServer`, `RegulogToolGuard`, `regulog_tool`.
 - `regulog_integrations.agent_sdk_config`: `RegulogAgentOptions` for the Claude Agent SDK.
 

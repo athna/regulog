@@ -22,7 +22,8 @@ class RejectSearch(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, RejectSearch())
 for name in ('langchain', 'langgraph', 'crewai', 'autogen', 'claude_sdk',
-             'pydantic_ai', 'agent_framework', 'adk'):
+             'pydantic_ai', 'agent_framework', 'adk', 'dspy', 'strands_agents'):
+             'pydantic_ai', 'agent_framework', 'adk', 'openai_agents'):
     importlib.import_module('regulog_integrations.' + name)
 from regulog_integrations.base import ComplianceGate
 gate = ComplianceGate(regulations=[])
@@ -43,6 +44,9 @@ assert result['compliant'] is False
     ("pydantic_ai", "PYDANTIC_AI_AVAILABLE", "RegulogComplianceTool", "pydantic-ai"),
     ("agent_framework", "AGENT_FRAMEWORK_AVAILABLE", "RegulogFunctionMiddleware", "agent-framework"),
     ("adk", "ADK_AVAILABLE", "RegulogAdkPlugin", "adk"),
+    ("dspy", "DSPY_AVAILABLE", "RegulogDSPyCallback", "dspy"),
+    ("strands_agents", "STRANDS_AVAILABLE", "RegulogIntervention", "strands"),
+    ("openai_agents", "OPENAI_AGENTS_AVAILABLE", "RegulogComplianceTool", "openai-agents"),
 ])
 def test_missing_framework_hint(monkeypatch, module, flag, constructor, extra):
     adapter = importlib.import_module(f"regulog_integrations.{module}")

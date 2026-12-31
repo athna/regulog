@@ -9,6 +9,7 @@ Provides adapters for major Python agent frameworks:
 - PydanticAI (``regulog_integrations.pydantic_ai``)
 - Claude Agent SDK (``regulog_integrations.claude_sdk``)
 - Google ADK (``regulog_integrations.adk``)
+- OpenAI Agents SDK (``regulog_integrations.openai_agents``)
 
 Each submodule is imported lazily so missing optional dependencies do not
 break top-level imports of this package.
@@ -67,6 +68,21 @@ try:
     if _adk.ADK_AVAILABLE:
         from regulog_integrations.adk import RegulogAdkPlugin  # noqa: F401
         __all__.append("RegulogAdkPlugin")
+except ImportError:
+    pass
+
+try:
+    from regulog_integrations import strands_agents as _strands_agents
+    __all__.append("strands_agents")
+    if _strands_agents.STRANDS_AVAILABLE:
+        from regulog_integrations.strands_agents import RegulogIntervention  # noqa: F401
+        __all__.append("RegulogIntervention")
+except ImportError:
+    pass
+
+try:
+    from regulog_integrations import openai_agents as _openai_agents  # noqa: F401
+    __all__.append("openai_agents")
 except ImportError:
     pass
 
