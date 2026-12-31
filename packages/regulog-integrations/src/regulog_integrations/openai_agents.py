@@ -152,8 +152,13 @@ class RegulogComplianceTool(BaseRegulogTool):
 
     def as_tool(self) -> Any:
         """Return an Agents SDK ``FunctionTool`` for this verifier."""
+        # strict_mode=False: client_profile/top_k are optional with defaults,
+        # which strict schemas would otherwise make required-but-nullable.
         return function_tool(
-            self._tool, name_override=self.name, description_override=self.description
+            self._tool,
+            name_override=self.name,
+            description_override=self.description,
+            strict_mode=False,
         )
 
 
@@ -207,8 +212,13 @@ class RegulogRegulationRetriever(BaseRegulogTool):
 
     def as_tool(self) -> Any:
         """Return an Agents SDK ``FunctionTool`` for this retriever."""
+        # strict_mode=False: client_profile/top_k are optional with defaults,
+        # which strict schemas would otherwise make required-but-nullable.
         return function_tool(
-            self._tool, name_override=self.name, description_override=self.description
+            self._tool,
+            name_override=self.name,
+            description_override=self.description,
+            strict_mode=False,
         )
 
 

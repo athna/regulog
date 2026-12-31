@@ -12,7 +12,7 @@ ML dependencies. Add `--extra search` to the same command for the bundled
 retrieval tools and workflows, or supply your own `search_tool`.
 See [installation options](../getting-started/installation.md) for separate environments.
 
-regulog ships adapters for nine Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
+regulog ships adapters for ten Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
 
 | Framework | Install | Adapter doc |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ regulog ships adapters for nine Python agent frameworks. Pick the framework you 
 | **PydanticAI** | `uv sync --frozen --package regulog-integrations --extra pydantic-ai` (Python 3.10+) | [PydanticAI →](pydantic-ai.md) |
 | **Google ADK** | `uv sync --frozen --package regulog-integrations --extra adk` (Python 3.11+) | [Google ADK →](adk.md) |
 | **OpenAI Agents SDK** | `uv sync --frozen --package regulog-integrations --extra openai-agents` (Python 3.10+) | [OpenAI Agents SDK →](openai-agents.md) |
+| **DSPy** | `uv sync --frozen --package regulog-integrations --extra dspy` (Python 3.10+) | [DSPy →](dspy.md) |
 
 To use regulog *from* a coding agent such as Claude Code or Codex (ask it to check a draft, rather than wiring regulog into your own agent), see [Coding agents](agent-harnesses.md).
 
@@ -46,9 +47,10 @@ Every adapter is tested end to end against the real framework package, with no A
 | Claude Agent SDK | `claude-agent-sdk` 0.1.71 (locked); 0.2.195 (newest) | `PreToolUse` hook (`RegulogToolGuard`); in-process MCP server (`RegulogMcpServer`) | Partly: a real `ClaudeSDKClient` runs the hook and MCP server through the SDK's control protocol; a scripted transport plays the Claude Code CLI | No; the CLI applying the `deny` decision is not exercised either | Verified at the SDK boundary |
 | PydanticAI | `pydantic-ai-slim` 2.83.0 (locked and newest) | Typed `Tool`s (`RegulogComplianceTool`, `RegulogRegulationRetriever`); action guard (`ComplianceGate` + agent tool); output validator (`RegulogOutputGuard`) | Yes: `Agent.run()` driven by `FunctionModel` | No: scripted tool calls and outputs | Verified |
 | Google ADK | `google-adk` 2.17.1 (locked and newest) | Plugin `before_tool_callback` (`RegulogAdkPlugin`) | Yes: an `App` run by `InMemoryRunner` with a scripted `BaseLlm` | No: scripted tool calls | Verified |
-| OpenAI Agents SDK | `openai-agents` 0.30.0 (newest tested; lockfile pending) | `FunctionTool`s (`RegulogComplianceTool`, `RegulogRegulationRetriever`); action guard (`ComplianceGate` + `function_tool`); output guardrail (`RegulogOutputGuard`) | Partly: tool schema, argument validation and guardrail invoked directly, model stubbed out | No: scripted tool calls | Added in #32 |
+| OpenAI Agents SDK | `openai-agents` 0.30.0 (locked and newest tested) | `FunctionTool`s (`RegulogComplianceTool`, `RegulogRegulationRetriever`); action guard (`ComplianceGate` + `function_tool`); output guardrail (`RegulogOutputGuard`) | Partly: tool schema, argument validation and guardrail invoked directly, model stubbed out | No: scripted tool calls | Added in #32 |
+| DSPy | `dspy` 3.5.1 (locked and newest) | Callback (`RegulogDSPyCallback`, records tool and LM calls as proof records); action guard (`guard_tool` + `ComplianceGate`) | Yes: `dspy.Tool` calls and a `dspy.Predict` run driven by `DummyLM` | No: scripted LM answers; LM text recorded only behind an opt-in flag | Verified (records only; DSPy swallows callback errors, so blocking lives in `guard_tool`) |
 
-"Locked" is the version in `uv.lock` (Python 3.13); "newest" is the newest release on 2026-12-16, installed fresh with only that extra (Python 3.12). The CI workflow `integrations.yml` repeats both for each row on every push and weekly. Older versions inside each extra's range are not tested. PydanticAI was added on 2026-12-23 and tested against `pydantic-ai-slim` 2.83.0; Google ADK was added on 2026-12-28 and tested against `google-adk` 2.17.1.
+"Locked" is the version in `uv.lock` (Python 3.13); "newest" is the newest release on 2026-12-16, installed fresh with only that extra (Python 3.12). The CI workflow `integrations.yml` repeats both for each row on every push and weekly. Older versions inside each extra's range are not tested. PydanticAI was added on 2026-12-23 and tested against `pydantic-ai-slim` 2.83.0; Google ADK was added on 2026-12-28 and tested against `google-adk` 2.17.1; DSPy was added on 2026-12-31 and tested against `dspy` 3.5.1.
 
 What these tests cannot show: how a live model chooses tools and phrases a verdict. In every row the model's turns are scripted.
 

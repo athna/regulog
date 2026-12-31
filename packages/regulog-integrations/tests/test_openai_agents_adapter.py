@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("agents", reason="openai-agents not installed")
 
+from agents.tool_context import ToolContext
 from pydantic import BaseModel
 
 from regulog_integrations.base import ComplianceGate
@@ -71,7 +72,9 @@ class TestRegulogComplianceTool:
     async def test_as_tool_invocation_returns_json_verdict(self, regulations, e2e):
         tool = RegulogComplianceTool(regulations=regulations).as_tool()
         result = await tool.on_invoke_tool(
-            None,
+            ToolContext(
+                context=None, tool_name=tool.name, tool_call_id="test", tool_arguments="{}"
+            ),
             json.dumps(
                 {
                     "scenario": "Buy £50,000 of Bitcoin for the client",

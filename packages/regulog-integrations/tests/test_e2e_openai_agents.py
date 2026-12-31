@@ -15,9 +15,16 @@ import pytest
 pytest.importorskip("agents", reason="openai-agents not installed")
 
 from agents import Agent, function_tool
+from agents.tool_context import ToolContext
 
 from regulog_integrations.base import ComplianceGate
 from regulog_integrations.openai_agents import RegulogComplianceTool, RegulogOutputGuard
+
+
+def _ctx(tool_name):
+    return ToolContext(
+        context=None, tool_name=tool_name, tool_call_id="test", tool_arguments="{}"
+    )
 
 
 def _agent(gate, book, regulations, e2e):
@@ -38,7 +45,7 @@ async def test_blocked_order_never_runs(regulations, book, e2e):
     gate = ComplianceGate(regulations=regulations, client_profile=e2e.NOVICE)
     agent = _agent(gate, book, regulations, e2e)
     order_tool = agent.tools[0]
-    reply = await order_tool.on_invoke_tool(None, json.dumps(e2e.BLOCK))
+    reply = await order_tool.on_invoke_tool(_ctx(order_tool.name), json.dumps(e2e.BLOCK))
     assert book.placed == []
     e2e.assert_blocked_text(reply)
     e2e.assert_blocked_payload(gate.decisions[-1])
@@ -49,7 +56,7 @@ async def test_released_order_runs(regulations, book, e2e):
     gate = ComplianceGate(regulations=regulations, client_profile=e2e.EXPERIENCED)
     agent = _agent(gate, book, regulations, e2e)
     order_tool = agent.tools[0]
-    reply = await order_tool.on_invoke_tool(None, json.dumps(e2e.RELEASE))
+    reply = await order_tool.on_invoke_tool(_ctx(order_tool.name), json.dumps(e2e.RELEASE))
     assert book.placed == [e2e.RELEASE]
     assert "ORDER PLACED" in reply
     assert gate.decisions[-1]["verdict"] == "released"
@@ -59,7 +66,7 @@ async def test_released_order_runs(regulations, book, e2e):
 async def test_unknown_product_fails_closed(regulations, book, e2e):
     gate = ComplianceGate(regulations=regulations, client_profile=e2e.EXPERIENCED)
     agent = _agent(gate, book, regulations, e2e)
-    reply = await agent.tools[0].on_invoke_tool(None, json.dumps(e2e.UNKNOWN))
+    reply = await agent.tools[0].on_invoke_tool(_ctx(agent.tools[0].name), json.dumps(e2e.UNKNOWN))
     assert book.placed == []
     assert "ESCALATED" in reply
     assert gate.decisions[-1]["compliant"] is False
@@ -71,7 +78,7 @@ async def test_compliance_tool_through_sdk(regulations, book, e2e):
     agent = _agent(gate, book, regulations, e2e)
     check_tool = agent.tools[1]
     reply = await check_tool.on_invoke_tool(
-        None,
+        _ctx(check_tool.name),
         json.dumps(
             {
                 "scenario": "Buy £50,000 of Bitcoin for the client",
