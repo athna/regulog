@@ -22,6 +22,8 @@ with supplied rules do not need retrieval. For the retrieval examples below, use
 uv sync --frozen --package regulog-integrations --extra openai-agents --extra search
 ```
 
+Tested against `openai-agents` 0.30.0, the lowest version in the extra's range; older versions are not tested.
+
 The `search` extra installs `regulog-search` and its ML dependencies. A custom
 `search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
