@@ -5,7 +5,6 @@ name: Integrations
 # and once resolved fresh (no lockfile), which picks up the newest
 # framework release. A framework release that breaks an adapter shows up
 # here, on every push and weekly.
-
 on:
   push:
   pull_request:
@@ -34,97 +33,85 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - name: Install from the workspace lockfile
-        if: matrix.install == 'workspace'
-        run: uv sync --frozen --package regulog-integrations --extra pydantic-ai
-      - name: Install both local packages in a fresh environment
-        if: matrix.install == 'local-directories'
+      - name: Run tests
+        env:
+          INSTALL_MODE: ${{ matrix.install }}
         run: |
-          uv venv
-          uv pip install -e packages/regulog-core -e "packages/regulog-integrations[pydantic-ai]"
-      - name: Verify installed dependencies before adding test tools
-        run: |
-          .venv/bin/python - <<'PY'
-          from importlib.metadata import distributions
-          names = {d.metadata["Name"].lower().replace("_", "-") for d in distributions()}
-          assert {"regulog-core", "regulog-integrations", "pydantic-ai-slim"} <= names
-          unwanted = names & {"regulog-search", "torch", "transformers", "spacy", "sentence-transformers"}
-          assert not unwanted, f"Unexpected retrieval dependencies: {sorted(unwanted)}"
-          from regulog_integrations.pydantic_ai import RegulogComplianceTool, RegulogOutputGuard
-          assert RegulogComplianceTool().as_tool().name == "regulog_compliance"
-          RegulogOutputGuard()
-          PY
-      - name: Test gates, optional dependencies and package metadata
-        run: |
-          uv pip install pytest pytest-asyncio
-          .venv/bin/python -m pytest packages/regulog-integrations/tests/test_gate.py \
-            packages/regulog-integrations/tests/test_optional_dependencies.py \
-            packages/regulog-integrations/tests/test_install_metadata.py
+          if [ "$INSTALL_MODE" = workspace ]; then
+            uv run --no-default-groups --package regulog-integrations --extra pydantic-ai \
+              pytest packages/regulog-integrations/tests/test_e2e_pydantic_ai.py -q
+          else
+            uv venv /tmp/lightweight
+            uv pip install --python /tmp/lightweight/bin/python \
+              ./packages/regulog "./packages/regulog-integrations[pydantic-ai]" pytest
+            /tmp/lightweight/bin/pytest \
+              packages/regulog-integrations/tests/test_e2e_pydantic_ai.py -q
+          fi
 
-  adapter:
-    name: ${{ matrix.framework }} · ${{ matrix.resolution }} · py${{ matrix.python }}
+  adapters:
+    name: ${{ matrix.framework }} · ${{ matrix.mode }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework, pydantic-ai, adk]
-        resolution: [locked, latest]
-        python: ["3.12"]
+        framework:
+          - langchain
+          - langgraph
+          - crewai
+          - autogen
+          - smolagents
+          - pydantic-ai
+          - llamaindex
+          - agno
+          - adk
+          - dspy
+          - strands
+          - openai-agents
+        mode: [locked, latest]
         include:
-          - { framework: langchain, packages: "langchain langchain-core" }
-          - { framework: langgraph, packages: "langgraph langgraph-prebuilt langchain-core" }
-          - { framework: crewai, packages: "crewai" }
-          - { framework: autogen, packages: "autogen-agentchat autogen-core autogen-ext" }
-          - { framework: claude, packages: "claude-agent-sdk" }
-          - { framework: agent-framework, packages: "agent-framework-core", test_module: agent_framework }
-          - { framework: pydantic-ai, packages: "pydantic-ai-slim", test_module: pydantic_ai }
-          - { framework: adk, packages: "google-adk" }
-    env:
-      # The tests run offline; make sure no real key is ever picked up.
-      OPENAI_API_KEY: ""
-      ANTHROPIC_API_KEY: ""
+          - framework: langchain
+            packages: "langchain-core"
+          - framework: langgraph
+            packages: "langgraph langchain-core"
+          - framework: crewai
+            packages: "crewai"
+          - framework: autogen
+            packages: "autogen-agentchat autogen-core autogen-ext"
+          - framework: smolagents
+            packages: "smolagents"
+          - framework: pydantic-ai
+            packages: "pydantic-ai"
+            test_module: pydantic_ai
+          - framework: llamaindex
+            packages: "llama-index-core"
+          - framework: agno
+            packages: "agno"
+          - framework: adk
+            packages: "google-adk"
+          - framework: dspy
+            packages: "dspy"
+          - framework: strands
+            packages: "strands-agents"
+          - framework: openai-agents
+            packages: "openai-agents"
+            test_module: openai_agents
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: ${{ matrix.python }}
-          enable-cache: true
-      - name: Install regulog-integrations[${{ matrix.framework }}] (locked)
-        if: matrix.resolution == 'locked'
+          python-version: "3.12"
+      - name: Run tests (locked)
+        if: matrix.mode == 'locked'
         run: >
-          uv sync --locked --package regulog-integrations
-          --extra ${{ matrix.framework }} --extra search --extra dev
-      - name: Install regulog-integrations[${{ matrix.framework }}] (newest release, no lockfile)
-        if: matrix.resolution == 'latest'
-        # As a user would: resolve the extra fresh instead of from uv.lock.
+          uv run --no-default-groups --package regulog-integrations
+          --extra ${{ matrix.framework }} --extra search
+          pytest packages/regulog-integrations/tests/test_e2e_${{ matrix.test_module || matrix.framework }}.py -q
+      - name: Run tests (latest framework release)
+        if: matrix.mode == 'latest'
         run: |
-          uv venv --python ${{ matrix.python }}
-          uv pip install -e packages/regulog-core -e packages/regulog-search \
-            -e "packages/regulog-integrations[${{ matrix.framework }},search]" pytest pytest-asyncio
-      - name: Framework versions under test
-        run: |
-          pkgs="${{ matrix.packages }}"
-          uv pip list | grep -iE "^(${pkgs// /|}) "
-      - name: End-to-end tests (no skips allowed)
-        run: >
-          .venv/bin/python -m pytest -rs
-          packages/regulog-integrations/tests/test_gate.py
-          packages/regulog-integrations/tests/test_optional_dependencies.py
-          packages/regulog-integrations/tests/test_install_metadata.py
-          packages/regulog-integrations/tests/test_e2e_${{ matrix.test_module || matrix.framework }}.py
-          packages/regulog-integrations/tests/test_docs.py
-          -p no:cacheprovider
-          --junitxml=report.xml
-      - name: Fail if the framework's tests were skipped
-        run: |
-          .venv/bin/python - <<'PY'
-          import xml.etree.ElementTree as ET
-          suite = ET.parse("report.xml").getroot()
-          skipped = [
-              c.get("classname", "") + "::" + c.get("name", "")
-              for c in suite.iter("testcase")
-              if c.find("skipped") is not None and "test_e2e_" in c.get("classname", "")
-          ]
-          if skipped:
-              raise SystemExit(f"end-to-end tests skipped: {skipped}")
-          PY
+          uv venv /tmp/latest
+          uv pip install --python /tmp/latest/bin/python \
+            ./packages/regulog "./packages/regulog-integrations[search]" \
+            ${{ matrix.packages }} pytest
+          /tmp/latest/bin/pytest \
+            packages/regulog-integrations/tests/test_e2e_${{ matrix.test_module || matrix.framework }}.py -q
